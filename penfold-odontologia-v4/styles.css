@@ -1,0 +1,112 @@
+:root{
+  --preto:#16130f;
+  --preto-2:#201b15;
+  --bronze:#b08d57;
+  --bronze-claro:#d8bfa6;
+  --papel:#f7f3ec;
+  --areia:#ede3d3;
+  --tinta:#2a251e;
+  --cinza:#756a5c;
+  --linha:#e0d4bf;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:"Figtree",system-ui,sans-serif;background:var(--papel);color:var(--tinta);line-height:1.65;font-size:17px;-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%}
+a{color:inherit}
+h1,h2,h3{font-family:"Fraunces",Georgia,serif;font-weight:400;letter-spacing:-.015em;line-height:1.08}
+h1 em,h2 em{font-style:italic;color:var(--bronze)}
+::selection{background:var(--bronze);color:#fff}
+
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .8s ease,transform .8s cubic-bezier(.22,1,.36,1)}
+.reveal.visivel{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
+
+/* topo */
+.topo{position:absolute;inset:0 0 auto;z-index:10;display:flex;align-items:center;gap:40px;padding:26px 5vw;color:var(--papel)}
+.marca{font-family:"Fraunces",Georgia,serif;font-size:1.6rem;text-decoration:none;letter-spacing:.01em}
+.topo nav{display:flex;gap:30px;margin-left:auto;font-size:.95rem}
+.topo nav a{text-decoration:none;opacity:.85;transition:opacity .25s}
+.topo nav a:hover{opacity:1;text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--bronze)}
+.topo__cta{border:1px solid rgba(247,243,236,.5);border-radius:999px;padding:10px 20px;text-decoration:none;font-weight:600;font-size:.92rem;transition:background .25s,color .25s,border-color .25s}
+.topo__cta:hover{background:var(--papel);color:var(--preto);border-color:var(--papel)}
+
+/* hero */
+.hero{position:relative;background:radial-gradient(1100px 620px at 85% -10%,#3a2f21 0%,var(--preto) 58%);color:var(--papel);display:grid;grid-template-columns:1.12fr .88fr;gap:5vw;align-items:center;padding:150px 5vw 96px;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");pointer-events:none}
+.hero__texto{position:relative;z-index:1;max-width:640px}
+.hero__local{font-size:.8rem;letter-spacing:.22em;text-transform:uppercase;color:var(--bronze-claro);margin-bottom:26px}
+.hero h1{font-size:clamp(2.6rem,5.4vw,4.6rem)}
+.hero__sub{margin-top:26px;font-size:1.12rem;color:#ddd2bf;max-width:50ch}
+.hero__acoes{display:flex;flex-wrap:wrap;gap:14px;margin-top:38px}
+.botao{display:inline-block;background:var(--bronze);color:#fff;text-decoration:none;padding:15px 28px;border-radius:999px;font-weight:600;transition:background .25s,transform .25s}
+.botao:hover{background:#97784a;transform:translateY(-1px)}
+.botao--fantasma{background:transparent;border:1px solid rgba(247,243,236,.45);color:var(--papel)}
+.botao--fantasma:hover{background:rgba(247,243,236,.1)}
+.hero__prova{margin-top:34px;font-size:.95rem;color:#b9ab93}
+.hero__prova strong{font-family:"Fraunces",Georgia,serif;font-size:1.25rem;color:var(--bronze-claro);font-variant-numeric:tabular-nums}
+.hero__foto{position:relative;z-index:1;justify-self:center}
+.hero__foto img{width:min(400px,100%);aspect-ratio:4/5;object-fit:cover;object-position:center 18%;border-radius:200px 200px 18px 18px;border:1px solid rgba(216,191,166,.35)}
+.hero__foto::before{content:"";position:absolute;inset:-18px auto auto -18px;width:100%;height:100%;border:1px solid rgba(176,141,87,.4);border-radius:200px 200px 18px 18px;z-index:-1}
+
+/* manifesto */
+.manifesto{padding:110px 5vw;text-align:center}
+.manifesto p{font-family:"Fraunces",Georgia,serif;font-size:clamp(1.7rem,3.6vw,2.7rem);line-height:1.3;max-width:22ch;margin:0 auto;letter-spacing:-.01em}
+.manifesto em{font-style:italic;color:var(--bronze)}
+
+/* tratamentos */
+.tratamentos{max-width:1240px;margin:0 auto;padding:40px 5vw 110px}
+.tratamentos__cabeca{display:flex;justify-content:space-between;align-items:end;gap:40px;margin-bottom:20px}
+.tratamentos h2{font-size:clamp(2.1rem,4vw,3.2rem)}
+.tratamentos__cabeca p{color:var(--cinza);max-width:38ch}
+.item{display:grid;grid-template-columns:.9fr 1.1fr;gap:5vw;padding:38px 18px;border-top:1px solid var(--linha);transition:background .3s}
+.item:last-child{border-bottom:1px solid var(--linha)}
+.item:hover{background:var(--areia)}
+.item h3{font-size:clamp(1.4rem,2.4vw,1.9rem)}
+.item p{color:#4c4438;max-width:56ch}
+
+/* clínica */
+.clinica{background:var(--areia);display:grid;grid-template-columns:.85fr 1.15fr;gap:6vw;align-items:center;padding:100px 5vw}
+.clinica__foto{justify-self:center}
+.clinica__foto img{width:min(380px,100%);border-radius:16px}
+.clinica__foto figcaption{font-size:.88rem;color:var(--cinza);margin-top:12px;text-align:center}
+.clinica__texto{max-width:620px}
+.clinica h2{font-size:clamp(1.9rem,3.6vw,2.9rem);margin-bottom:26px}
+.clinica__texto p{margin-bottom:20px;color:#453d31;font-size:1.05rem}
+.link-seta{display:inline-block;margin-top:10px;font-weight:600;color:var(--preto);text-decoration:none;border-bottom:2px solid var(--bronze);padding-bottom:3px;transition:color .25s}
+.link-seta::after{content:" →";transition:margin .25s}
+.link-seta:hover{color:#97784a}
+.link-seta:hover::after{margin-left:5px}
+
+/* unidades */
+.unidades{background:var(--preto);color:var(--papel);padding:110px 5vw}
+.unidades h2{font-size:clamp(2.2rem,4.6vw,3.6rem);margin-bottom:60px}
+.unidades__grade{display:grid;grid-template-columns:1fr 1fr;gap:5vw;max-width:1080px}
+.unidades address{font-style:normal;display:flex;flex-direction:column;align-items:flex-start;gap:14px;border-top:1px solid rgba(216,191,166,.3);padding-top:30px}
+.unidades address strong{font-family:"Fraunces",Georgia,serif;font-weight:400;font-size:1.7rem}
+.unidades address span{color:#cbbc9f;max-width:34ch}
+.como-chegar{color:var(--bronze-claro);font-size:.95rem;text-underline-offset:4px}
+
+footer{padding:56px 5vw 110px;text-align:center;color:var(--cinza);font-size:.95rem}
+.marca-rodape{font-family:"Fraunces",Georgia,serif;font-size:1.5rem;color:var(--tinta);margin-bottom:10px}
+.marca-rodape span{font-family:"Figtree",sans-serif;font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:var(--bronze);margin-left:8px}
+footer a{color:var(--bronze)}
+.aviso{margin-top:14px;font-size:.84rem}
+
+.flutuante{position:fixed;right:20px;bottom:20px;z-index:20;background:#1faa55;color:#fff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .25s,background .25s}
+.flutuante:hover{background:#178a44;transform:translateY(-2px)}
+
+@media(max-width:860px){
+  .topo{gap:18px;padding:20px 6vw}
+  .topo nav{display:none}
+  .topo__cta{margin-left:auto;padding:9px 16px}
+  .hero{grid-template-columns:1fr;padding:120px 6vw 72px;gap:48px}
+  .hero__foto img{width:min(330px,86vw)}
+  .manifesto{padding:80px 6vw}
+  .tratamentos{padding:20px 6vw 80px}
+  .tratamentos__cabeca{flex-direction:column;align-items:start;gap:12px}
+  .item{grid-template-columns:1fr;gap:10px;padding:30px 6px}
+  .clinica{grid-template-columns:1fr;padding:72px 6vw;gap:44px}
+  .unidades{padding:80px 6vw}
+  .unidades__grade{grid-template-columns:1fr;gap:44px}
+}
