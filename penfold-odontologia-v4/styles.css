@@ -93,8 +93,9 @@ footer{padding:56px 5vw 110px;text-align:center;color:var(--cinza);font-size:.95
 footer a{color:var(--bronze)}
 .aviso{margin-top:14px;font-size:.84rem}
 
-.flutuante{position:fixed;right:20px;bottom:20px;z-index:20;background:#1faa55;color:#fff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .25s,background .25s}
-.flutuante:hover{background:#178a44;transform:translateY(-2px)}
+.flutuante{position:fixed;right:20px;bottom:20px;z-index:20;opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity .35s,transform .35s,background .25s;background:#1faa55;color:#fff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .25s,background .25s}
+.flutuante.visivel{opacity:1;transform:none;pointer-events:auto}
+.flutuante:hover{background:#178a44}
 
 @media(max-width:860px){
   .topo{gap:18px;padding:20px 6vw}
