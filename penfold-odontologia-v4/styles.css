@@ -46,7 +46,7 @@ h1 em,h2 em{font-style:italic;color:var(--bronze)}
 .hero__prova{margin-top:34px;font-size:.95rem;color:#b9ab93}
 .hero__prova strong{font-family:"Fraunces",Georgia,serif;font-size:1.25rem;color:var(--bronze-claro);font-variant-numeric:tabular-nums}
 .hero__foto{position:relative;z-index:1;justify-self:center}
-.hero__foto img{width:min(400px,100%);aspect-ratio:4/5;object-fit:cover;object-position:center 18%;border-radius:200px 200px 18px 18px;border:1px solid rgba(216,191,166,.35)}
+.hero__foto img{width:min(360px,100%);aspect-ratio:4/5;object-fit:cover;object-position:center 18%;border-radius:200px 200px 18px 18px;border:1px solid rgba(216,191,166,.35)}
 .hero__foto::before{content:"";position:absolute;inset:-18px auto auto -18px;width:100%;height:100%;border:1px solid rgba(176,141,87,.4);border-radius:200px 200px 18px 18px;z-index:-1}
 
 /* manifesto */
