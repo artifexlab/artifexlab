@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRAVITAS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='14' fill='%23000'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23ffa040' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%2359d8ff' stroke-width='2' opacity='.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #04050c; }
+  body { font-family: 'Rajdhani', ui-sans-serif, system-ui, sans-serif; color: #dff0ff; user-select: none; -webkit-user-select: none; }
+  body.ingame { cursor: none; }
+  canvas { position: absolute; inset: 0; display: block; }
+  #ui { pointer-events: none; }
+
+  #menus { position: absolute; inset: 0; pointer-events: none; }
+  .menu {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; text-align: center;
+    background: radial-gradient(ellipse at center, rgba(5,8,20,0.25) 0%, rgba(3,4,12,0.78) 100%);
+    pointer-events: auto;
+  }
+  .hidden { display: none !important; }
+
+  h1.title {
+    font-family: 'Orbitron', sans-serif; font-weight: 800;
+    font-size: clamp(42px, 8vw, 92px); letter-spacing: 0.30em; text-indent: 0.30em;
+    color: #eaf7ff;
+    text-shadow: 0 0 18px rgba(90,220,255,0.9), 0 0 60px rgba(90,160,255,0.55), 0 0 120px rgba(160,80,255,0.4);
+    animation: breathe 4s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    0%,100% { text-shadow: 0 0 18px rgba(90,220,255,0.9), 0 0 60px rgba(90,160,255,0.5), 0 0 120px rgba(160,80,255,0.35); }
+    50%     { text-shadow: 0 0 26px rgba(90,220,255,1),  0 0 90px rgba(90,160,255,0.7), 0 0 150px rgba(160,80,255,0.55); }
+  }
+  .tagline { font-size: clamp(15px, 2vw, 20px); letter-spacing: 0.24em; color: rgba(170,215,255,0.85); text-transform: uppercase; }
+  .hiscore { font-size: 14px; letter-spacing: 0.2em; color: rgba(255,215,120,0.9); }
+
+  .controls {
+    display: grid; grid-template-columns: auto auto; gap: 8px 18px;
+    margin-top: 16px; font-size: 15px; align-items: center;
+  }
+  .controls .k { text-align: right; color: rgba(150,200,240,0.95); }
+  .controls .v { text-align: left; color: rgba(210,230,250,0.8); }
+  kbd {
+    font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 12px;
+    padding: 2px 8px; border: 1px solid rgba(120,200,255,0.45); border-radius: 5px;
+    background: rgba(30,50,90,0.35); box-shadow: 0 0 10px rgba(80,180,255,0.2);
+  }
+  .hint {
+    margin-top: 26px; font-size: 17px; font-weight: 700; letter-spacing: 0.28em;
+    color: #8fe4ff; animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
+  .credit { position: absolute; bottom: 16px; font-size: 12px; letter-spacing: 0.15em; color: rgba(140,170,210,0.5); }
+  .lore { max-width: 560px; font-size: 15px; line-height: 1.5; color: rgba(185,210,240,0.75); }
+
+  h2.mtitle {
+    font-family: 'Orbitron', sans-serif; font-weight: 800; letter-spacing: 0.22em;
+    font-size: clamp(26px, 4.5vw, 44px); color: #eaf7ff;
+    text-shadow: 0 0 20px rgba(90,220,255,0.8);
+  }
+  #menu-over h2.mtitle { color: #ffd4dc; text-shadow: 0 0 20px rgba(255,90,120,0.8); }
+
+  .stats { display: grid; grid-template-columns: auto auto; gap: 6px 26px; margin-top: 8px; font-size: 17px; }
+  .stats .l { text-align: right; color: rgba(150,190,230,0.8); letter-spacing: 0.12em; }
+  .stats .r { text-align: left; font-weight: 700; color: #eaf7ff; font-variant-numeric: tabular-nums; }
+  #st-new {
+    font-family: 'Orbitron', sans-serif; color: #ffd76b; letter-spacing: 0.25em; font-size: 16px;
+    text-shadow: 0 0 16px rgba(255,200,80,0.9); animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  .btn {
+    margin-top: 18px; padding: 12px 38px;
+    font-family: 'Orbitron', sans-serif; font-weight: 600; font-size: 15px; letter-spacing: 0.25em;
+    color: #bfefff; background: rgba(24,44,80,0.4);
+    border: 1px solid rgba(110,210,255,0.5); border-radius: 8px; cursor: pointer;
+    box-shadow: 0 0 18px rgba(80,190,255,0.18), inset 0 0 18px rgba(80,190,255,0.08);
+    transition: all 0.16s ease;
+  }
+  .btn:hover { background: rgba(40,80,140,0.55); box-shadow: 0 0 30px rgba(90,210,255,0.45); transform: translateY(-2px); }
+
+  #cards { display: flex; gap: 22px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+  .card {
+    position: relative; width: 236px; min-height: 240px; padding: 26px 20px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    background: linear-gradient(165deg, rgba(24,36,70,0.92) 0%, rgba(8,10,26,0.95) 100%);
+    border: 1px solid rgba(100,190,255,0.35); border-radius: 14px; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .card:hover {
+    transform: translateY(-7px) scale(1.03);
+    border-color: rgba(140,230,255,0.9);
+    box-shadow: 0 0 34px rgba(90,200,255,0.35), inset 0 0 24px rgba(90,200,255,0.06);
+  }
+  .card .ckey {
+    position: absolute; top: 10px; left: 12px;
+    font-weight: 700; font-size: 12px; color: rgba(140,210,255,0.8);
+    border: 1px solid rgba(120,200,255,0.4); border-radius: 4px; padding: 1px 7px;
+  }
+  .card .cicon { font-size: 42px; line-height: 1; color: #9fe8ff; text-shadow: 0 0 18px rgba(110,220,255,0.9); }
+  .card h3 { font-family: 'Orbitron', sans-serif; font-size: 14px; letter-spacing: 0.12em; color: #eaf7ff; }
+  .card p { font-size: 14.5px; line-height: 1.4; color: rgba(190,215,245,0.78); }
+  .card .clvl { margin-top: auto; font-size: 13px; letter-spacing: 0.3em; color: #ffd76b; }
+
+  #nogl {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; font-size: 18px; color: #ffb0b0; padding: 40px;
+  }
+</style>
+</head>
+<body>
+  <canvas id="glc"></canvas>
+  <canvas id="ui"></canvas>
+
+  <div id="menus">
+    <div id="menu-start" class="menu">
+      <h1 class="title">GRAVITAS</h1>
+      <div class="tagline">você não atira — você dobra o espaço-tempo</div>
+      <div class="hiscore">RECORDE &nbsp;<span id="hi-menu">0</span></div>
+      <div class="controls">
+        <div class="k"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / setas</div><div class="v">mover</div>
+        <div class="k"><kbd>segurar mouse</kbd></div><div class="v">trator de gravidade no cursor</div>
+        <div class="k"><kbd>ESPAÇO</kbd> / botão direito</div><div class="v">nova — onda de choque repulsora</div>
+        <div class="k"><kbd>P</kbd> · <kbd>M</kbd></div><div class="v">pausa · som</div>
+      </div>
+      <div class="lore" style="margin-top:18px">
+        Puxe os destroços com o trator e arremesse-os contra os inimigos.
+        Colisões violentas são sua única arma. Alimente as singularidades — mas não as toque.
+      </div>
+      <div class="hint">CLIQUE PARA COMEÇAR</div>
+      <div class="credit">um experimento de física gravitacional · feito com WebGL2, zero assets, zero dependências</div>
+    </div>
+
+    <div id="menu-over" class="menu hidden">
+      <h2 class="mtitle">O CAMPO COLAPSOU</h2>
+      <div id="st-new" class="hidden">✦ NOVO RECORDE ✦</div>
+      <div class="stats">
+        <div class="l">PONTOS</div><div class="r" id="st-score">0</div>
+        <div class="l">RECORDE</div><div class="r" id="st-hi">0</div>
+        <div class="l">ONDA</div><div class="r" id="st-wave">0</div>
+        <div class="l">ABATES</div><div class="r" id="st-kills">0</div>
+        <div class="l">MAIOR CORRENTE</div><div class="r" id="st-combo">×0</div>
+        <div class="l">TEMPO</div><div class="r" id="st-time">0:00</div>
+      </div>
+      <button class="btn" id="btn-restart">REINICIAR — R</button>
+    </div>
+
+    <div id="menu-upg" class="menu hidden">
+      <h2 class="mtitle">EVOLUÇÃO</h2>
+      <div class="tagline" style="font-size:14px">escolha uma mutação — 1, 2, 3 ou clique</div>
+      <div id="cards"></div>
+    </div>
+
+    <div id="menu-pause" class="menu hidden">
+      <h2 class="mtitle">PAUSADO</h2>
+      <button class="btn" id="btn-resume">CONTINUAR — P</button>
+    </div>
+  </div>
+
+  <div id="nogl" class="hidden">
+    Este jogo precisa de WebGL2.<br>Atualize seu navegador (Chrome, Firefox, Safari 16+).
+  </div>
+
+  <script src="js/math.js"></script>
+  <script src="js/gl.js"></script>
+  <script src="js/shaders.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
