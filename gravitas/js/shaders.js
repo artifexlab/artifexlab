@@ -202,7 +202,8 @@ void main(){
 }`;
 
   // ---------------- entities (instanced SDF quads) ----------------
-  // shapes: 0 tri, 1 hex, 2 diamond, 3 blob, 4 circle, 5 ring(param=radius), 6 glow, 7 shard, 8 bh-core
+  // shapes: 0 tri, 1 hex, 2 diamond, 3 blob, 4 circle, 5 ring(param=radius), 6 glow, 7 shard, 8 bh-core,
+  // 9 chevron, 10 spike-ball, 11 double-diamond, 12 rock (outlined, cratered), 13 chip
   G.SH_ENT_VS = PRE + `
 layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aA;  // x, y, scale, angle
@@ -270,8 +271,10 @@ void main(){
     return;
   }
   float d;
+  float detail = 0.0;   // inner markings: identity beyond hue
+  float fillAmt = 0.30;
   if(s==0)      d = sdTri(p);
-  else if(s==1) d = sdHexS(p,0.74);
+  else if(s==1){ d = sdHexS(p,0.74); detail = 1.0-smoothstep(0.0,px*2.0,abs(sdHexS(p,0.42))); }
   else if(s==2){ vec2 q=abs(p); d=(q.x+q.y)*0.7071-0.60; }
   else if(s==3){
     float a2=atan(p.y,p.x);
@@ -281,12 +284,49 @@ void main(){
   }
   else if(s==4) d = length(p)-0.78;
   else if(s==5){ d = abs(length(p)-vC.y)-0.05; flash=0.0; }
-  else if(s==7) d = sdShard(p);
+  else if(s==7){ d = sdShard(p); detail = 1.0-smoothstep(0.0,px*2.0,abs(p.y))*step(abs(p.x),0.72); }
+  else if(s==9){ // chaser: swept chevron with a bright eye
+    d = sdTri(p);
+    float notch = length(p-vec2(-0.95,0.0))-0.52;
+    d = max(d, -notch);
+    detail = smoothstep(0.20,0.10,length(p-vec2(0.28,0.0)));
+  }
+  else if(s==10){ // small: spiky ball, reads at tiny size
+    float a2=atan(p.y,p.x);
+    float rr=0.52+0.30*pow(abs(sin(a2*4.0+vC.z)),0.65);
+    d = length(p)-rr;
+    detail = smoothstep(0.24,0.10,length(p));
+  }
+  else if(s==11){ // splitter: diamond inside diamond = "it splits"
+    vec2 q=abs(p);
+    d=(q.x+q.y)*0.7071-0.68;
+    float inner=(q.x+q.y)*0.7071-0.34;
+    detail = 1.0-smoothstep(0.0,px*2.2,abs(inner));
+  }
+  else if(s==12){ // asteroid: solid copper rock, thick bright rim, craters
+    float a2=atan(p.y,p.x);
+    float f1=5.0+floor(mod(vC.z,3.0));
+    float rr=0.71+0.045*sin(a2*f1+vC.z)+0.025*sin(a2*(f1*2.0+1.0)-vC.z*2.7);
+    d = length(p)-rr;
+    fillAmt = 0.40;
+    vec2 c1=vec2(0.22*sin(vC.z*3.1),0.20*cos(vC.z*2.3));
+    vec2 c2=vec2(-0.28*cos(vC.z*1.7),-0.24*sin(vC.z*2.9));
+    detail = -0.30*max(1.0-smoothstep(0.0,px*2.0,abs(length(p-c1)-0.17)),
+                 1.0-smoothstep(0.0,px*2.0,abs(length(p-c2)-0.12)));
+  }
+  else if(s==13){ // fragment: angular chip with a crack line
+    float a2=atan(p.y,p.x);
+    float rr=0.62+0.13*sin(a2*3.0+vC.z)+0.05*sin(a2*7.0-vC.z);
+    d = length(p)-rr;
+    fillAmt = 0.42;
+    detail = -0.5*(1.0-smoothstep(0.0,px*2.0,abs(p.x*0.7+p.y*0.7)))*step(length(p),0.55);
+  }
   else          d = length(p)-0.7;
   float edge = 1.0-smoothstep(0.0, px*2.4, abs(d));
   float fill = smoothstep(px, -0.12, d);
   float halo = exp(-max(d,0.0)*5.5);
-  vec3 col = base*edge*(1.15+glow*0.95) + base*fill*0.20 + base*halo*0.32*glow;
+  vec3 col = base*edge*(1.25+glow*1.05) + base*fill*fillAmt + base*halo*0.30*glow;
+  col += mix(base, vec3(1.0), 0.55)*detail*fill*0.85;
   col += vec3(1.0)*flash*(edge*1.6+fill*0.8);
   o = vec4(col*alpha, 0.0);
 }`;

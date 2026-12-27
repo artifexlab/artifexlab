@@ -94,7 +94,9 @@
     ship: { x: 0, y: 0, vx: 0, vy: 0, angle: -Math.PI / 2, inv: 0, thrust: 0 },
     bhs: [], pulses: [], rings: [], texts: [],
     banner: null, dying: 0, upgT: 0, wdtFrame: 0,
-    dir: { budget: 0, packT: 0, tele: [], astT: 0, bhAt: -1, clearT: -1, titanWave: false },
+    graceShields: 0,
+    tut: { active: false, step: 0, hold: 0, doneT: 0 },
+    dir: { budget: 0, packT: 0, tele: [], astT: 0, bhAt: -1, clearT: -1, titanWave: false, waveT: 0 },
     bot: { t: 0, novaT: 0 },
   };
   try { S.hi = parseInt(localStorage.getItem('gravitas_hi') || '0', 10) || 0; } catch (e) {}
@@ -104,6 +106,24 @@
   const tractorP = () => TUNE.tractorP * Math.pow(1.3, upgCount('forca'));
   const novaCdCur = () => TUNE.novaCd * Math.pow(1 / 1.4, upgCount('capac'));
   const regenCur = () => TUNE.regen * Math.pow(1.5, upgCount('reator'));
+  // Fase 1 onboarding ramp: enemy speed/aggression reaches the normal curve at wave 5.
+  const earlyDiff = () => [0.42, 0.58, 0.74, 0.88][S.wave - 1] || 1;
+  const TUT_STEPS = [
+    ['SEGURE O MOUSE', 'ligue o trator de gravidade no cursor'],
+    ['PUXE UM ASTEROIDE', 'traga a rocha de cobre para perto do cursor'],
+    ['ARREMESSE', 'solte ou balance a rocha contra o inimigo'],
+    ['USE A NOVA', 'aperte ESPAÇO para afastar tudo ao redor'],
+  ];
+  function tutAdvance(to) {
+    if (!S.tut.active || S.tut.step >= to) return;
+    S.tut.step = to;
+    S.tut.hold = 0;
+    if (to >= TUT_STEPS.length) {
+      S.tut.active = false;
+      S.tut.doneT = 2.6;
+      addText(S.ship.x, S.ship.y - 70, 'CAMPO LIBERADO — BOA CAÇADA', '#7dffca', 18, 2.2);
+    }
+  }
 
   // ---------- input ----------
   const keys = {};
@@ -226,28 +246,38 @@
     S.cam = { x: 0, y: 0 };
     S.bot = { t: 0, novaT: 0 };
     S._bhForced = false;
+    S._upgForced = false;
+    // Temporary training shields for waves 1-2 (consumed before real shields).
+    S.graceShields = 3;
+    S.tut = { active: !Q.wave, step: 0, hold: 0, doneT: 0 };
     if (Q.wave) S.wave = Math.max(0, (parseInt(Q.wave, 10) || 1) - 1);
-    for (let i = 0; i < 6; i++) {
-      const a = Ent.alloc(T.AST, M.range(-900, 900), M.range(-560, 560));
+    // A visible ring of copper asteroids: ammunition the new player can see at once.
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * M.TAU + M.range(-0.16, 0.16);
+      const rad = M.range(310, 540);
+      const a = Ent.alloc(T.AST, Math.cos(ang) * rad, Math.sin(ang) * rad * 0.72);
       if (a) {
-        if (Math.hypot(a.x, a.y) < 260) a.x += 400;
-        a.vx = M.range(-40, 40); a.vy = M.range(-40, 40);
+        a.vx = -Math.sin(ang) * M.range(8, 30);
+        a.vy = Math.cos(ang) * M.range(8, 30);
       }
     }
     showMenu(null);
     nextWave();
-    if (S.wave === 1) {
-      addText(0, 180, 'SEGURE O MOUSE: puxe os destroços', '#8fd8ff', 17, 5);
-      addText(0, 230, 'arremesse-os contra os inimigos', '#8fd8ff', 17, 5);
-    }
   }
 
   function nextWave() {
     S.wave++;
     const n = S.wave;
     const d = S.dir;
-    d.budget = 10 + 6 * n + Math.floor(0.5 * n * n);
-    d.packT = 1.2;
+    d.waveT = 0;
+    // Onboarding budgets: wave 1 is six slow, fragile chasers trickled over ~a minute.
+    d.budget = [12, 12, 26, 38][n - 1] || (10 + 6 * n + Math.floor(0.5 * n * n));
+    d.packT = n === 1 ? 2.4 : 1.2;
+    if (n === 2) S.graceShields = Math.max(S.graceShields, 2);
+    if (n === 3 && S.graceShields > 0) {
+      S.graceShields = 0;
+      addText(S.ship.x, S.ship.y - 70, 'ESCUDOS DE TREINO DESLIGADOS', '#ffd76b', 16, 2.2);
+    }
     d.tele.length = 0;
     d.astT = 0;
     d.clearT = -1;
@@ -260,7 +290,7 @@
       banner('ONDA ' + n, 'UM TITÃ SE APROXIMA');
       A.riser(1.6);
     } else {
-      banner('ONDA ' + n, n === 1 ? 'você não atira — você dobra o espaço-tempo' : '');
+      banner('ONDA ' + n, n === 1 ? 'você não atira — você dobra o espaço-tempo' : n === 2 ? 'o campo aperta, devagar' : '');
     }
     A.setIntensity(Math.min(1, 0.16 + n * 0.065));
   }
@@ -282,9 +312,9 @@
   function pickType() {
     const n = S.wave;
     const pool = [[T.CHASER, 10]];
-    if (n >= 2) pool.push([T.SPLITTER, 6]);
-    if (n >= 3) pool.push([T.SPEEDER, 7]);
-    if (n >= 4) pool.push([T.HEAVY, 4]);
+    if (n >= 3) pool.push([T.SPLITTER, 6]);
+    if (n >= 4) pool.push([T.SPEEDER, 7]);
+    if (n >= 5) pool.push([T.HEAVY, 4]);
     let tot = 0;
     for (const p of pool) tot += p[1];
     let r = M.rand() * tot;
@@ -294,6 +324,7 @@
 
   function directorStep(h) {
     const d = S.dir;
+    d.waveT += h;
     if (Q.bh && !S._bhForced && S.elapsed > 5) {
       S._bhForced = true;
       spawnBH(S.ship.x + 280, S.ship.y - 60, false);
@@ -303,21 +334,26 @@
       openUpgrades();
       return;
     }
-    // spawn packs
-    if (d.budget > 0) {
+    // spawn packs — early waves trickle in far away, with long telegraphs
+    const tutHold = S.wave === 1 && S.tut.active && S.tut.step < 2 && d.waveT < 16;
+    if (d.budget > 0 && !tutHold) {
       d.packT -= h;
       if (d.packT <= 0) {
-        d.packT = Math.max(1.05, 2.5 - 0.08 * S.wave) * M.range(0.8, 1.2);
-        const cap = 14 + 2 * S.wave;
-        if (Ent.countEnemies() < Math.min(cap, 42)) {
-          const k = Math.min(6, 1 + Math.floor(S.wave * 0.55) + M.irange(0, 1));
+        const interval = [8.6, 5.0, 4.2, 3.4][S.wave - 1] || Math.max(1.05, 2.5 - 0.08 * S.wave);
+        d.packT = interval * M.range(0.88, 1.12);
+        const cap = [2, 5, 8, 11][S.wave - 1] || Math.min(14 + 2 * S.wave, 42);
+        if (Ent.countEnemies() < cap) {
+          const kMax = [1, 1, 2, 3][S.wave - 1] || Math.min(6, 1 + Math.floor(S.wave * 0.55) + M.irange(0, 1));
+          const k = S.wave <= 2 ? 1 : Math.max(1, kMax - M.irange(0, 1));
+          const minD = [780, 680, 580, 520][S.wave - 1] || 480;
+          const teleT = [1.7, 1.4, 1.2, 1.05][S.wave - 1] || 0.95;
           for (let i = 0; i < k && d.budget > 0; i++) {
             const ty = pickType();
             const cost = DEFS[ty].cost;
             if (cost > d.budget && i > 0) break;
             d.budget -= cost;
-            const p = edgePos(480);
-            d.tele.push({ x: p[0] + M.range(-60, 60), y: p[1] + M.range(-60, 60), type: ty, t: 0.95 });
+            const p = edgePos(minD);
+            d.tele.push({ x: p[0] + M.range(-60, 60), y: p[1] + M.range(-60, 60), type: ty, t: teleT });
           }
         }
       }
@@ -331,6 +367,9 @@
         if (tg.bh) { spawnBH(tg.x, tg.y, false); continue; }
         const e = Ent.alloc(tg.type, tg.x, tg.y);
         if (e) {
+          // Early enemies are fragile: the first kills should feel earned, not laborious.
+          const hpF = [0.62, 0.78, 0.90, 0.96][S.wave - 1] || 1;
+          e.hp = e.maxhp = Math.max(1, Math.round(e.maxhp * hpF));
           const dl = Math.hypot(e.x, e.y) || 1;
           e.vx = (-e.x / dl) * 70;
           e.vy = (-e.y / dl) * 70;
@@ -342,7 +381,7 @@
     d.astT -= h;
     if (d.astT <= 0) {
       d.astT = 1.6;
-      const want = 5 + Math.min(5, S.wave >> 1);
+      const want = [8, 7, 6, 6][S.wave - 1] || (5 + Math.min(5, S.wave >> 1));
       if (Ent.count(T.AST) < want) {
         const p = edgePos(500);
         const a = Ent.alloc(T.AST, p[0], p[1]);
@@ -362,8 +401,9 @@
         A.riser(2.0);
       }
     }
-    // wave clear
-    if (d.budget <= 0 && d.tele.length === 0 && Ent.countEnemies() === 0) {
+    // wave clear (wave 1 waits for the tutorial, with a generous timeout)
+    const tutBlocking = S.wave === 1 && S.tut.active && d.waveT < 85;
+    if (d.budget <= 0 && d.tele.length === 0 && Ent.countEnemies() === 0 && !tutBlocking) {
       if (d.clearT < 0) {
         d.clearT = 1.3;
         const bonus = 200 * S.wave;
@@ -419,6 +459,32 @@
     nextWave();
   }
 
+  // ---------- tutorial (fase 1 onboarding) ----------
+  function tutorialStep(h) {
+    if (S.tut.doneT > 0) S.tut.doneT -= h;
+    if (!S.tut.active || S.state !== ST.PLAYING) return;
+    const step = S.tut.step;
+    if (step === 0) {
+      if (S.tractorOn) {
+        S.tut.hold += h;
+        if (S.tut.hold >= 0.6) tutAdvance(1);
+      }
+    } else if (step === 1 || step === 2) {
+      let pulled = false, thrown = false;
+      for (const e of Ent.list) {
+        if (!e.alive || (e.type !== T.AST && e.type !== T.FRAG)) continue;
+        const dd = M.dist(e.x, e.y, mouse.wx, mouse.wy);
+        const sp = Math.hypot(e.vx, e.vy);
+        if (dd < 340 && sp > 110) pulled = true;
+        if (dd < 210) pulled = true;
+        if (sp > 380) thrown = true;
+        if (!mouse.down && sp > 300) thrown = true;
+      }
+      if (step === 1 && pulled) tutAdvance(2);
+      else if (step === 2 && thrown) tutAdvance(3);
+    }
+  }
+
   // ---------- combat ----------
   function damage(e, dmg, ix, iy) {
     if (!e.alive || e.type === T.PICKUP) return;
@@ -444,7 +510,10 @@
         addText(e.x, e.y - e.r - 8, '+' + M.fmt(pts), eaten ? '#ffb26b' : '#bfe9ff', eaten ? 16 : 13, 0.9);
         if (S.combo % 10 === 0) addText(e.x, e.y - e.r - 34, 'COMBO ×' + S.combo, '#ffd76b', 21, 1.3);
       }
-      if (isE) { S.kills++; A.kill(S.combo); }
+      if (isE) {
+        S.kills++; A.kill(S.combo);
+        if (S.tut.active && S.tut.step <= 2) tutAdvance(3); // a kill proves the throw
+      }
     }
     // fx
     const big = e.type === T.TITAN ? 3 : e.type === T.HEAVY ? 1.8 : 1;
@@ -502,14 +571,19 @@
 
   function playerHit(src) {
     if (S.ship.inv > 0 || S.state !== ST.PLAYING || Q.god) return;
-    S.shields--;
-    S.ship.inv = TUNE.iframes * (1 + 0.8 * upgCount('fantasma'));
+    const grace = S.graceShields > 0;
+    if (grace) {
+      S.graceShields--;
+      addText(S.ship.x, S.ship.y - 56, 'ESCUDO DE TREINO', '#bffcff', 15, 1.1);
+    } else S.shields--;
+    const earlyInv = S.wave <= 2 ? 2.6 : TUNE.iframes;
+    S.ship.inv = earlyInv * (1 + 0.8 * upgCount('fantasma'));
     S.trauma = Math.min(1, S.trauma + 0.6);
     S.flash = Math.max(S.flash, 0.32);
     S.aber = 0.014;
     S.hitStop = Math.max(S.hitStop, 0.09);
     A.shieldHit();
-    addRing(S.ship.x, S.ship.y, 20, 900, 0.45, [1, 0.3, 0.35]);
+    addRing(S.ship.x, S.ship.y, 24, 900, 0.45, grace ? [0.55, 0.95, 1] : [1, 0.3, 0.35]);
     burst(S.ship.x, S.ship.y, { n: 60, spd: 520, life: 0.5, hue: 0.55, size: 3.5 });
     // emergency repulse
     for (const o of Ent.list) {
@@ -589,6 +663,7 @@
     S.hitStop = Math.max(S.hitStop, 0.055);
     S.aber = Math.max(S.aber, 0.01);
     A.nova();
+    if (S.tut.active && S.tut.step === 3) tutAdvance(4);
     if (upgCount('micro')) spawnBH(mouse.wx, mouse.wy, true);
     if (upgCount('dilat')) { S.slowT = 2.5; S.tsTarget = 0.45; A.setSlow(0.75); }
   }
@@ -739,10 +814,10 @@
       sh.vx += ax * TUNE.shipAcc * h;
       sh.vy += ay * TUNE.shipAcc * h;
       sh.thrust = 1;
-      if (M.chance(0.65)) {
-        burst(sh.x - ax * 16, sh.y - ay * 16, {
-          n: 2, spd: 120, life: 0.35, hue: 0.55, size: 2.6,
-          ang: Math.atan2(-ay, -ax), cone: 0.9, vx: sh.vx * 0.3, vy: sh.vy * 0.3,
+      if (M.chance(0.9)) {
+        burst(sh.x - ax * 20, sh.y - ay * 20, {
+          n: 3, spd: 150, life: 0.55, hue: 0.55, size: 3.6,
+          ang: Math.atan2(-ay, -ax), cone: 0.7, vx: sh.vx * 0.3, vy: sh.vy * 0.3,
         });
       }
     } else sh.thrust = 0;
@@ -759,6 +834,13 @@
     if (sh.y > WORLD.hh - r) { sh.y = WORLD.hh - r; sh.vy *= -0.45; }
     const sp = Math.hypot(sh.vx, sh.vy);
     if (sp > 50) sh.angle = Math.atan2(sh.vy, sh.vx);
+    // persistent wake so the eye can track the ship through the deformed grid
+    if (sp > 90 && M.chance(0.85)) {
+      burst(sh.x - (sh.vx / sp) * 18, sh.y - (sh.vy / sp) * 18, {
+        n: 2, spd: 36, life: 0.7, hue: 0.54, size: 3.2,
+        vx: -sh.vx * 0.12, vy: -sh.vy * 0.12,
+      });
+    }
   }
 
   function wallsFor(e) {
@@ -830,6 +912,7 @@
     const ctx = {
       ship: S.ship,
       time: S.elapsed,
+      diff: earlyDiff(),
       spawnMinion(t) {
         for (let i = 0; i < 2; i++) {
           const c = Ent.alloc(T.CHASER, t.x + M.range(-70, 70), t.y + M.range(-70, 70));
@@ -902,6 +985,7 @@
       }
     }
     tractorStep(h);
+    tutorialStep(h);
     entitiesStep(h);
     collisions();
     bhStep(h);
@@ -932,10 +1016,23 @@
     const b = S.bot;
     b.t += h;
     b.novaT -= h;
-    // cursor orbits the ship
-    mouse.wx = S.ship.x + Math.cos(b.t * 1.15) * 300;
-    mouse.wy = S.ship.y + Math.sin(b.t * 1.15) * 300;
+    // Cursor orbits the ship; minimal aim assist (validation only): bias the
+    // orbit toward the nearest enemy, like a human aiming the tractor.
+    let tx = S.ship.x, ty = S.ship.y, td = 900;
+    for (const e of Ent.list) {
+      if (!e.alive || !Ent.isEnemy(e)) continue;
+      const dd = M.dist(e.x, e.y, S.ship.x, S.ship.y);
+      if (dd < td) { td = dd; tx = e.x; ty = e.y; }
+    }
+    const orbitR = td < 900 ? 110 : 300;
+    mouse.wx = tx + Math.cos(b.t * 1.15) * orbitR;
+    mouse.wy = ty + Math.sin(b.t * 1.15) * orbitR;
     mouse.down = Math.sin(b.t * 1.6) > -0.35;
+    // Minimal bot adjustment for validation: perform the tutorial nova step.
+    if (S.tut.active && S.tut.step === 3 && S.nova.charges > 0 && b.novaT <= 0) {
+      fireNova();
+      b.novaT = 3;
+    }
     if (b.novaT <= 0 && S.nova.charges > 0) {
       let near = 0;
       for (const e of Ent.list) {
@@ -1023,7 +1120,9 @@
       if (!e.alive) continue;
       const d = DEFS[e.type];
       let cr = d.col[0], cg = d.col[1], cb = d.col[2];
-      let sc = e.r * 1.35 * e.scaleMul;
+      const vScale = { [T.CHASER]: 1.62, [T.SPEEDER]: 1.55, [T.SPLITTER]: 1.5, [T.SMALL]: 1.75,
+        [T.HEAVY]: 1.45, [T.TITAN]: 1.35, [T.AST]: 1.55, [T.FRAG]: 1.65, [T.PICKUP]: 1.45 }[e.type] || 1.35;
+      let sc = e.r * vScale * e.scaleMul;
       if (e.type === T.HEAVY || e.type === T.TITAN) {
         const hpf = e.hp / e.maxhp;
         cr *= 0.5 + 0.5 * hpf + 0.5 * (1 - hpf);
@@ -1046,11 +1145,14 @@
     // ship
     if (S.state === ST.PLAYING || S.state === ST.PAUSE || S.state === ST.UPGRADE) {
       const sh = S.ship;
-      const blink = sh.inv > 0 ? (Math.sin(t * 34) > 0 ? 1 : 0.25) : 1;
-      R.inst(add, sh.x, sh.y, 30, 0, 0.2, 0.75, 1, 1.2, SHAPE.GLOW, 0, 0, 0.55 * blink);
-      R.inst(add, sh.x, sh.y, 19, sh.angle, 0.35, 0.95, 1, 1.7, SHAPE.TRI, 0, 0, blink);
+      const blink = sh.inv > 0 ? (Math.sin(t * 34) > 0 ? 1 : 0.45) : 1;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 4.2);
+      R.inst(add, sh.x, sh.y, 46, 0, 0.15, 0.70, 1, 1.0, SHAPE.GLOW, 0, 0, 0.30 * blink);
+      R.inst(add, sh.x, sh.y, 38 + pulse * 6, 0, 0.35, 0.90, 1, 1.0, SHAPE.RING, 0.90, 0, (0.34 + pulse * 0.24) * blink);
+      R.inst(add, sh.x, sh.y, 28, sh.angle, 0.30, 0.92, 1, 1.9, SHAPE.TRI, 0, 0, blink);
+      R.inst(add, sh.x, sh.y, 13, sh.angle, 0.75, 0.98, 1, 1.8, SHAPE.TRI, 0, 0, blink);
       const shf = S.shields / Math.max(1, S.maxShields);
-      R.inst(add, sh.x, sh.y, 27, t * 0.8, 0.3 + 0.7 * (1 - shf), 0.5 + 0.4 * shf, 1, 0.8, SHAPE.RING, 0.85, 0, 0.24 + 0.1 * Math.sin(t * 3));
+      R.inst(add, sh.x, sh.y, 34, t * 0.8, 0.3 + 0.7 * (1 - shf), 0.5 + 0.4 * shf, 1, 0.9, SHAPE.RING, 0.85, 0, 0.30 + 0.12 * Math.sin(t * 3));
     }
 
     // tractor field + cursor
@@ -1139,6 +1241,18 @@
 
     if (inGame) {
       const pad = 18;
+      const panel = (x, y, w, h) => {
+        c.fillStyle = 'rgba(4,10,24,0.55)';
+        c.strokeStyle = 'rgba(110,200,255,0.28)';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.roundRect(x, y, w, h, 10);
+        c.fill();
+        c.stroke();
+      };
+      panel(10, 10, 238, 166);
+      panel(10, cssH - 76, 300, 66);
+      panel(cssW - 176, cssH - 76, 166, 66);
       // score
       c.textAlign = 'left';
       c.fillStyle = '#dff4ff';
@@ -1165,15 +1279,19 @@
         c.fillText(S.combo + ' CORRENTE', pad + 78, 98);
       }
       // shields
+      c.textAlign = 'left';
+      c.font = '700 12px Rajdhani, sans-serif';
+      c.fillStyle = 'rgba(170,220,250,0.9)';
+      c.fillText('ESCUDOS', pad, 126);
       for (let i = 0; i < S.maxShields; i++) {
-        const x = pad + 12 + i * 30, y = 130;
+        const x = pad + 15 + i * 38, y = 150;
         const on = i < S.shields;
         c.save();
         c.translate(x, y);
         c.beginPath();
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * M.TAU - Math.PI / 2;
-          const rr = 11;
+          const rr = 14;
           k === 0 ? c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr) : c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
         }
         c.closePath();
@@ -1192,32 +1310,68 @@
         }
         c.restore();
       }
+      if (S.graceShields > 0) {
+        const gx = pad + 15 + S.maxShields * 38 + 8;
+        c.font = '700 11px Rajdhani, sans-serif';
+        c.fillStyle = 'rgba(191,252,255,0.95)';
+        c.fillText('TREINO', gx - 12, 126);
+        for (let i = 0; i < S.graceShields; i++) {
+          c.save();
+          c.translate(gx + i * 24, 150);
+          c.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * M.TAU - Math.PI / 2;
+            k === 0 ? c.moveTo(Math.cos(a) * 9, Math.sin(a) * 9) : c.lineTo(Math.cos(a) * 9, Math.sin(a) * 9);
+          }
+          c.closePath();
+          c.fillStyle = 'rgba(220,255,255,0.92)';
+          c.shadowColor = 'rgba(160,240,255,1)';
+          c.shadowBlur = 9;
+          c.fill();
+          c.restore();
+        }
+      }
       // wave (top-right)
       c.textAlign = 'right';
       c.fillStyle = '#dff4ff';
       c.font = '700 24px Orbitron, sans-serif';
       c.fillText('ONDA ' + S.wave, cssW - pad, 42);
-      const rem = Ent.countEnemies() + Math.max(0, Math.ceil(S.dir.budget / 3));
+      const rem = Ent.countEnemies() + S.dir.tele.length + Math.max(0, Math.ceil(S.dir.budget / 2.6));
       c.font = '600 13px Rajdhani, sans-serif';
       c.fillStyle = 'rgba(160,200,235,0.75)';
       c.fillText(S.dir.budget > 0 || Ent.countEnemies() > 0 ? '~' + rem + ' hostis' : 'limpando…', cssW - pad, 62);
       // energy bar (bottom-left)
-      const ew = 190, ex = pad, ey = cssH - 34;
+      const ew = 262, ex = pad, ey = cssH - 36;
       c.textAlign = 'left';
-      c.font = '600 12px Rajdhani, sans-serif';
-      c.fillStyle = S.sputter ? 'rgba(255,90,90,0.9)' : 'rgba(140,200,240,0.8)';
-      c.fillText('TRATOR' + (S.sputter ? ' — SOBRECARREGADO' : ''), ex, ey - 8);
-      c.fillStyle = 'rgba(90,150,210,0.25)';
-      c.fillRect(ex, ey, ew, 6);
+      c.font = '700 14px Rajdhani, sans-serif';
+      c.fillStyle = S.sputter ? 'rgba(255,110,110,0.98)' : 'rgba(180,230,255,0.95)';
+      c.fillText('ENERGIA DO TRATOR' + (S.sputter ? ' — SOBRECARREGADO' : ''), ex, ey - 10);
+      c.fillStyle = 'rgba(90,150,210,0.30)';
+      c.fillRect(ex, ey, ew, 13);
       const ef = S.energy / TUNE.energyMax;
-      c.fillStyle = S.sputter ? '#ff5a5a' : '#59d8ff';
-      c.fillRect(ex, ey, ew * ef, 6);
+      c.fillStyle = S.sputter ? '#ff5a5a' : (ef < 0.25 ? '#ffb84d' : '#59d8ff');
+      c.fillRect(ex, ey, ew * ef, 13);
+      c.strokeStyle = 'rgba(180,235,255,0.65)';
+      c.lineWidth = 1;
+      c.strokeRect(ex, ey, ew, 13);
+      for (let i = 1; i < 4; i++) {
+        c.beginPath();
+        c.moveTo(ex + (ew * i) / 4, ey);
+        c.lineTo(ex + (ew * i) / 4, ey + 13);
+        c.stroke();
+      }
+      c.textAlign = 'right';
+      c.font = '700 15px Rajdhani, sans-serif';
+      c.fillStyle = '#eaf7ff';
+      c.fillText(Math.round(ef * 100) + '%', ex + ew, ey - 10);
       // nova charges (bottom-right)
       c.textAlign = 'right';
       c.fillStyle = 'rgba(140,200,240,0.8)';
-      c.fillText('NOVA — ESPAÇO', cssW - pad, cssH - 42);
+      c.font = '700 14px Rajdhani, sans-serif';
+      c.fillStyle = 'rgba(180,230,255,0.95)';
+      c.fillText('NOVA — ESPAÇO', cssW - pad, cssH - 46);
       for (let i = 0; i < S.nova.max; i++) {
-        const x = cssW - pad - 10 - (S.nova.max - 1 - i) * 26, y = cssH - 22;
+        const x = cssW - pad - 13 - (S.nova.max - 1 - i) * 34, y = cssH - 24;
         c.save();
         c.translate(x, y);
         c.rotate(Math.PI / 4);
@@ -1225,15 +1379,15 @@
           c.fillStyle = '#8fd8ff';
           c.shadowColor = 'rgba(120,220,255,1)';
           c.shadowBlur = 8;
-          c.fillRect(-6, -6, 12, 12);
+          c.fillRect(-9, -9, 18, 18);
         } else {
           c.strokeStyle = 'rgba(120,170,220,0.5)';
           c.lineWidth = 1.5;
-          c.strokeRect(-6, -6, 12, 12);
+          c.strokeRect(-9, -9, 18, 18);
           if (i === S.nova.charges) {
             const f = 1 - S.nova.cd / novaCdCur();
             c.fillStyle = 'rgba(120,200,255,0.4)';
-            c.fillRect(-6, 6 - 12 * f, 12, 12 * f);
+            c.fillRect(-9, 9 - 18 * f, 18, 18 * f);
           }
         }
         c.restore();
@@ -1251,6 +1405,66 @@
           c.fillStyle = '#ff5064';
           c.fillRect(cssW / 2 - bw / 2, 38, bw * (e.hp / e.maxhp), 5);
           break;
+        }
+      }
+      // tutorial card (fase 1): one action at a time, target highlighted in-world
+      if (S.state === ST.PLAYING && (S.tut.active || S.tut.doneT > 0)) {
+        if (S.tut.active && S.tut.step >= 1 && S.tut.step <= 2) {
+          let target = null, td = 1e9;
+          const anyEnemy = Ent.countEnemies() > 0;
+          for (const e of Ent.list) {
+            if (!e.alive) continue;
+            const wanted = (S.tut.step === 2 && anyEnemy)
+              ? Ent.isEnemy(e)
+              : (e.type === T.AST || e.type === T.FRAG);
+            if (!wanted) continue;
+            const dd = M.dist(e.x, e.y, S.ship.x, S.ship.y);
+            if (dd < td) { td = dd; target = e; }
+          }
+          if (target) {
+            const [tx, ty] = w2s(target.x, target.y);
+            const rr = (target.r * 2.1 + 10 + Math.sin(t * 5) * 4) * scCss();
+            c.strokeStyle = Ent.isEnemy(target) ? 'rgba(255,90,120,0.95)' : 'rgba(255,190,90,0.98)';
+            c.lineWidth = 2.5;
+            c.setLineDash([8, 6]);
+            c.beginPath();
+            c.arc(tx, ty, rr, t * 1.5, t * 1.5 + M.TAU);
+            c.stroke();
+            c.setLineDash([]);
+            c.textAlign = 'center';
+            c.font = '700 12px Rajdhani, sans-serif';
+            c.fillStyle = Ent.isEnemy(target) ? '#ffb3c2' : '#ffd9a0';
+            c.fillText(Ent.isEnemy(target) ? 'INIMIGO' : 'ASTEROIDE — SUA MUNIÇÃO', tx, ty - rr - 8);
+          }
+        }
+        const tw = Math.min(560, cssW - 40), th = 68;
+        const tx0 = (cssW - tw) / 2, ty0 = cssH - th - 18;
+        panel(tx0, ty0, tw, th);
+        c.textAlign = 'center';
+        if (S.tut.active) {
+          const [title, sub] = TUT_STEPS[S.tut.step];
+          c.font = '800 21px Orbitron, Rajdhani, sans-serif';
+          c.fillStyle = '#eaf7ff';
+          c.shadowColor = 'rgba(90,220,255,0.85)';
+          c.shadowBlur = 12;
+          c.fillText(title, cssW / 2, ty0 + 29);
+          c.shadowBlur = 0;
+          c.font = '600 15px Rajdhani, sans-serif';
+          c.fillStyle = 'rgba(190,225,250,0.92)';
+          c.fillText(sub, cssW / 2, ty0 + 51);
+          for (let i = 0; i < TUT_STEPS.length; i++) {
+            c.beginPath();
+            c.arc(cssW / 2 - 33 + i * 22, ty0 + th - 9, 4, 0, M.TAU);
+            c.fillStyle = i < S.tut.step ? '#7dffca' : i === S.tut.step ? '#59d8ff' : 'rgba(140,180,220,0.35)';
+            c.fill();
+          }
+        } else {
+          c.font = '800 20px Orbitron, Rajdhani, sans-serif';
+          c.fillStyle = '#7dffca';
+          c.fillText('CAMPO LIBERADO', cssW / 2, ty0 + 32);
+          c.font = '600 15px Rajdhani, sans-serif';
+          c.fillStyle = 'rgba(190,225,250,0.92)';
+          c.fillText('puxe, arremesse, sobreviva', cssW / 2, ty0 + 54);
         }
       }
       // offscreen indicators
@@ -1426,8 +1640,9 @@
       if (logT > 1) {
         logT = 0;
         console.log('HEALTH ' + JSON.stringify({
-          t: +S.elapsed.toFixed(1), st: S.state, fps: Math.round(fps),
+          t: +S.elapsed.toFixed(1), rt: +S.runTime.toFixed(1), st: S.state, fps: Math.round(fps),
           sc: S.score, wv: S.wave, en: Ent.countEnemies(), sh: S.shields,
+          gr: S.graceShields, tut: S.tut.active ? S.tut.step : 4, kills: S.kills,
           bh: S.bhs.length,
         }));
       }
